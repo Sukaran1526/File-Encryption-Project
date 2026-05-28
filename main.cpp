@@ -1,0 +1,46 @@
+#include<iostream>
+#include <filesystem>
+#include "./src/app/encrptdecrypt/Cryption.hpp"
+#include "./src/app/processes/ProcessManagement.hpp"
+#include "src/app/filehandling/readenvp.hpp" //  CORRECT (matches your file sidebar spelling)
+#include "./src/app/processes/Task.hpp"
+
+namespace fs = std::filesystem;
+
+int main(int argc,char *argv[]){
+    std::string directory;
+    std::string action;
+
+    std::cout<<"Enter the directory path: ";
+    std::getline(std::cin,directory);
+    std::cout<<"Enter the action (encrypt/decrypt): ";
+    std::getline(std::cin,action);
+
+    try{
+        if(fs::exists(directory) && fs::is_directory(directory)){
+            ProcessManagement processManager;
+            for(const auto& entry : fs::recursive_directory_iterator(directory)){
+                if(entry.is_regular_file()){
+                    std::string filePath = entry.path().string();
+                    IO io(filePath);
+                    std::fstream f_stream = std::move(io.getFileStream());
+                    if(f_stream.is_open()){
+                        Action act = (action == "encrypt") ? Action::ENCRYPT : Action::DECRYPT;
+                        auto task = std::make_unique<Task>(std::move(f_stream), act, filePath);
+                        processManager.submitToQueue(std::move(task));
+                    }
+                    else{
+                        std::cout<<"Failed to open file: "<<filePath<<std::endl;
+                    }
+                }
+            }
+            
+        }
+        else{
+            std::cout<<"Directory does not exist: "<<directory<<std::endl;
+        }
+    }
+    catch(const std::exception& e){
+        std::cout<<"Error: "<<e.what()<<std::endl;
+    }
+}
